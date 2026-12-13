@@ -31,19 +31,27 @@ already worked (the same benchmark used for TSScall itself).
   chrom.sizes (chr-naming mismatch); its header check only catches `track`, not
   `browser`/blank lines.
 
-## Potential optimization (measure before investing)
+## Optimization — profiled (2026-12), both super-linear and genuinely slow
 
-Only two utils scale super-linearly; the rest are already O(N)/O(N log N):
+Profiled on synthetic whole-genome input (100k transcripts / 200k detail rows):
+the O(N²) nested scans are real pain, not theoretical.
 
-- **`TSSclassify.pl`** — classifies each TSS by looping over *all* transcripts on
-  its chromosome (O(TSS × transcripts)).
-- **`CLUSTERclassify.py`** — `findOverlaps` loops each cluster over all
-  annotations (O(clusters × annotations)); `findClosestActiveTSS` scans for the
-  nearest active TSS (O(N²) when obsTSS are sparse).
+- **`TSSclassify.pl`** — original 748 s (12.5 min); classifies each TSS by looping
+  over *all* transcripts on its chromosome. **OPTIMIZED → `TSSclassify_optimized.pl`**:
+  per-chromosome sorted-interval binary search, **10.8 s (~69×)** at whole-genome,
+  near-linear scaling, **canonically byte-identical** (see below). Original
+  untouched. ✅ done.
+- **`CLUSTERclassify.py`** — original 346 s (5.8 min); `findOverlaps` is 81% of
+  runtime (12 M `checkOverlap` calls, cluster×annotation scan). **Still a
+  candidate** (same interval-indexing fix on `findOverlaps`). Not yet done.
 
-Both are the interval-indexing pattern (sort once per chr, binary-search the
-window) analogous to TSScall's searchsorted work. **But** they run on the
-post-TSScall called-TSS set + GTF (far smaller than raw coverage), so profile a
-real whole-genome run first — the O(N²) may be harmless in practice. Refactor
-only if measured slow, and prove it byte-identical with an equivalence harness
-(as for proTSScall).
+### Canonical byte-identity note (TSSclassify)
+
+`TSSclassify.pl` is **not byte-reproducible with itself**: its `;`-joined
+multi-value columns come out in randomized Perl hash order (`keys(%{$genes}})` /
+`keys(%unique)`), so exact byte-identity to the original is impossible. The
+accepted bar is **canonical byte-identity**: identical after sorting each
+`;`-joined field (which the original scrambles) with every single-value/computed
+field exact. `TSSclassify_optimized.pl` emits those fields **sorted
+(deterministic)** — a strict improvement. Validate with
+`utils/tests/run_equivalence.sh` (sparse + dense multi-overlap inputs, any size).

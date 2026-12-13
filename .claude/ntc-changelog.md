@@ -14,6 +14,9 @@ Entry format (newest first):
 <!-- entries below, newest first -->
 
 ## 2026-12-13 · claude/vibrant-clarke-6uqmti
+- add TSSclassify_optimized.pl (original untouched): per-chromosome sorted-interval binary search replaces the O(N^2) transcript scan; whole-genome 748s -> 10.8s (~69x), near-linear. Canonically byte-identical (identical after sorting the hash-ordered multi-value columns; optimized emits them sorted = deterministic). Harness: utils/tests/run_equivalence.sh. affects results: no (canonical byte-identical)
+
+## 2026-12-13 · claude/vibrant-clarke-6uqmti
 - utils review: fix two latent crashes (TSSfilterToClusterRepresentatives 0-read-first-entry None deref; CLUSTERclassify invocation outside __main__ guard); byte-identical output on previously-working inputs. Deferred items (transitive numpy/pandas dep, API contract, minor style, optimization candidates) in utils/REVIEW_NOTES.md. affects results: no
 
 ## 2026-11-26 · claude/vibrant-clarke-6uqmti
