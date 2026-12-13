@@ -83,7 +83,13 @@ def selectClusterRepresentatives(input_detail, output_bed, output_detail):
             else:
                 search_list = others_list
 
-            max_reads = 0
+            # Start below any real read count (reads are >= 0) so the first
+            # entry always becomes the running winner. Previously this was 0,
+            # which left max_read_entry as None when the first entry had 0 reads
+            # (e.g. a 0-read obsTSS cluster) and then dereferenced None on the
+            # read-tie branch. Output is unchanged for any cluster that already
+            # resolved a representative.
+            max_reads = -1
             max_read_entry = None
             for entry in search_list:
                 if int(entry['reads']) > max_reads:

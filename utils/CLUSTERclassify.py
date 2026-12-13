@@ -399,4 +399,4 @@ if __name__ == '__main__':
                         help='output tab-delimited cluster information file')
     args = parser.parse_args()
 
-ClusterClassify(**vars(args))
+    ClusterClassify(**vars(args))

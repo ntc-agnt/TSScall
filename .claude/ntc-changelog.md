@@ -13,6 +13,9 @@ Entry format (newest first):
 
 <!-- entries below, newest first -->
 
+## 2026-12-13 · claude/vibrant-clarke-6uqmti
+- utils review: fix two latent crashes (TSSfilterToClusterRepresentatives 0-read-first-entry None deref; CLUSTERclassify invocation outside __main__ guard); byte-identical output on previously-working inputs. Deferred items (transitive numpy/pandas dep, API contract, minor style, optimization candidates) in utils/REVIEW_NOTES.md. affects results: no
+
 ## 2026-11-26 · claude/vibrant-clarke-6uqmti
 - docs/thresholding_and_prefiltering.md: folded in genome-wide pre-filter reshuffle numbers (min4 vs raw: 4.2% dropped / 5.3% added at call-min 8) as whole-dataset confirmation of §1 non-monotonicity; anonymized the dataset name in the public docs. affects results: no (doc)
 - PERFORMANCE.md: added real-data 3-way benchmark (hg38) — orig==refac byte-identical (8/8 completed cells), 10–184× speedup, raw-original time-bound (~46 GB, >24 h DNF); terminal-uTSS delta localized to chrY minus strand (additions only). affects results: no (doc)
