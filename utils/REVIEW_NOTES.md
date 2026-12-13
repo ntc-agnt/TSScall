@@ -37,22 +37,24 @@ Profiled on synthetic whole-genome input (100k transcripts / 200k detail rows):
 the O(N²) nested scans are real pain, not theoretical.
 
 - **`TSSclassify.pl`** — original 748 s (12.5 min); classifies each TSS by looping
-  over *all* transcripts on its chromosome. **OPTIMIZED → `TSSclassify_optimized.pl`**:
-  per-chromosome sorted-interval binary search, **10.8 s (~69×)** at whole-genome,
-  near-linear scaling, **canonically byte-identical** (see below). Original
-  untouched. ✅ done.
+  over *all* transcripts on its chromosome. **OPTIMIZED (replaced in place):**
+  `TSSclassify.pl` is now the per-chromosome sorted-interval binary-search build —
+  **10.8 s (~69×)** at whole-genome, near-linear, **canonically byte-identical**
+  (see below). Pre-optimization original in git history + `utils/tests/reference/`.
+  ✅ done.
 - **`CLUSTERclassify.py`** — `findOverlaps` was 81% of runtime (cluster×annotation
-  scan). **OPTIMIZED → `CLUSTERclassify_optimized.py`**: per-chromosome interval
-  index (sorted-by-start for overlap/proximal, sorted-by-tss for the closest gene)
-  + binary search. On realistic tight clusters, whole-genome **78 s → 8.3 s
-  (~9.4×)**, near-linear scaling, **exact** byte-identical (its lists come out in
-  GTF order, not hash order, so no canonicalization needed). Original untouched.
-  ✅ done. (Smaller multiple than TSSclassify's ~69× because CLUSTERclassify has a
+  scan). **OPTIMIZED (replaced in place):** `CLUSTERclassify.py` is now the
+  per-chromosome interval-index build (sorted-by-start for overlap/proximal,
+  sorted-by-tss for the closest gene) + binary search. On realistic tight clusters,
+  whole-genome **78 s → 8.3 s (~9.4×)**, near-linear scaling, **exact** byte-identical
+  (its lists come out in GTF order, not hash order, so no canonicalization needed).
+  Pre-optimization original in git history + `utils/tests/reference/`. ✅ done. (Smaller multiple than TSSclassify's ~69× because CLUSTERclassify has a
   larger irreducible floor — GTF parse + findClosestActiveTSS + I/O ≈ the residual
   8 s — but the O(N²) scan is eliminated and the gap widens with scale.)
 
-Both optimized variants are gated by `utils/tests/run_equivalence.sh`
-(TSSclassify canonical, CLUSTERclassify exact). Note: CLUSTERclassify timing needs
+Both tools — now the optimized builds, replaced in place — are gated by
+`utils/tests/run_equivalence.sh` against the frozen pre-optimization references in
+`utils/tests/reference/` (TSSclassify canonical, CLUSTERclassify exact). Note: CLUSTERclassify timing needs
 **tight** clusters (`gen_clustered.py`) — `gen_synth`/`gen_dense` assign cluster ids
 to random-position TSS (multi-Mb spans), which is fine for correctness but defeats
 the span-keyed interval index.
@@ -64,6 +66,6 @@ multi-value columns come out in randomized Perl hash order (`keys(%{$genes}})` /
 `keys(%unique)`), so exact byte-identity to the original is impossible. The
 accepted bar is **canonical byte-identity**: identical after sorting each
 `;`-joined field (which the original scrambles) with every single-value/computed
-field exact. `TSSclassify_optimized.pl` emits those fields **sorted
-(deterministic)** — a strict improvement. Validate with
+field exact. The current `TSSclassify.pl` (the optimized build) emits those fields
+**sorted (deterministic)** — a strict improvement. Validate with
 `utils/tests/run_equivalence.sh` (sparse + dense multi-overlap inputs, any size).

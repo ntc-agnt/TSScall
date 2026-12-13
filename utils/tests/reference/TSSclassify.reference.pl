@@ -1,13 +1,5 @@
 #!/usr/bin/perl
 #Written by Adam Burkholder, National Institute of Environmental Health Sciences, 2016-17
-#
-# OPTIMIZED variant of TSSclassify.pl (original kept untouched). Only the final
-# whole-transcript overlap pass is changed: a per-chromosome sorted-interval
-# binary search replaces the per-TSS scan over all transcripts (the O(N^2)
-# whole-genome hot spot). Output is canonically byte-identical to the original
-# -- identical after sorting the ";"-joined multi-value columns, which this build
-# emits sorted (deterministic) whereas the original emits them in randomized
-# Perl hash order. See the optimization note lower in the file.
 
 die "Error: detail and GTF files must be specified\nUsage: TSSclassify [detail file] [GTF]\n" if scalar(@ARGV)==0;
 die "Error: GTF file must be specified\nUsage: TSSclassify [detail file] [GTF]\n" if scalar(@ARGV)==1;
@@ -353,127 +345,70 @@ for($i=0;$i<scalar(@table);$i++) {					#loop through @table again, selecting clo
 		$winners{$table[$nexts[$i]]->[0]}++ if $table[$i]->[0]!~/annoTSS/;
 	}
 }
-# ---- OPTIMIZATION: whole-transcript overlap via sorted-interval binary search ----
-# The original final pass tested every TSS against EVERY transcript on its
-# chromosome (O(TSS x transcripts) -- the whole-genome hot spot). Here, per
-# chromosome, we binary-search the position-sorted TSS once per transcript and
-# record the overlap only on the TSS whose position falls inside [tr_start,
-# tr_end]. Identical overlaps and identical computed fields (gene/transcript/
-# name/type membership, sense/anti-sense, exon intersect, distance-from-obsTSS),
-# at O((TSS + transcripts) log TSS + overlaps) instead of O(TSS x transcripts).
-#
-# @table is already sorted by (chromosome, position, strand) above, so each
-# chromosome's rows form a contiguous, position-ascending block -- exactly the
-# index the binary search needs.
-#
-# NOTE ON DETERMINISM: the original emits the multi-value ";"-joined columns in
-# Perl hash-key order (keys(%{$genes}) / keys(%unique)), which is randomized per
-# process, so the original is not byte-reproducible run to run. This build sorts
-# those columns, making the output deterministic; it is byte-identical to the
-# original after canonicalizing (sorting) each ";"-joined field in both.
-
-# Per-chromosome index: contiguous table-row indices and their positions.
-my %chr_rows;   # chr -> [ table_index, ... ]  (position-ascending)
-my %chr_pos;    # chr -> [ position, ... ]     (parallel, ascending)
-for(my $i=0;$i<scalar(@table);$i++) {
-    push(@{$chr_rows{$table[$i]->[5]}}, $i);
-    push(@{$chr_pos{$table[$i]->[5]}}, $table[$i]->[6]);
-}
-
-# Per-obsTSS own-gene set: the original skips a transcript whose gene_id is in
-# the obsTSS's own gene list (detail column 3).
-my @own;        # table_index -> { gene_id => 1 }  (obsTSS rows only)
-for(my $i=0;$i<scalar(@table);$i++) {
-    if($table[$i]->[0]=~/obsTSS/) {
-        my %h;
-        $h{$_}=1 foreach split(/;/,$table[$i]->[3]);
-        $own[$i]=\%h;
-    }
-}
-
-# first index in $arr (ascending) with $arr->[idx] >= $val
-sub lower_bound {
-    my($arr,$val)=@_;
-    my($lo,$hi)=(0,scalar(@$arr));
-    while($lo<$hi) { my $m=($lo+$hi)>>1; if($arr->[$m]<$val){$lo=$m+1}else{$hi=$m} }
-    return $lo;
-}
-# first index in $arr (ascending) with $arr->[idx] > $val
-sub upper_bound {
-    my($arr,$val)=@_;
-    my($lo,$hi)=(0,scalar(@$arr));
-    while($lo<$hi) { my $m=($lo+$hi)>>1; if($arr->[$m]<=$val){$lo=$m+1}else{$hi=$m} }
-    return $lo;
-}
-
-# Scatter each transcript onto the TSS whose position it contains.
-foreach my $chr(keys(%genes)) {
-    next if !exists($chr_pos{$chr});
-    my $parr=$chr_pos{$chr};
-    my $rarr=$chr_rows{$chr};
-    foreach my $trans(keys(%{$genes{$chr}})) {
-        my $t=$genes{$chr}->{$trans};
-        my $ts=$t->[4]->[0];
-        my $te=$t->[4]->[1];
-        my $lo=lower_bound($parr,$ts);
-        my $hi=upper_bound($parr,$te);          # exclusive upper bound
-        next if $lo>=$hi;
-        my $g=$t->[1];
-        my $nm=$t->[2];
-        my $ty=$t->[3];
-        my $strn=$t->[0];
-        my $exons=$t->[5];
-        my $has_obs=exists($obs{$trans});
-        my $obspos=$has_obs ? $obs{$trans} : undef;
-        for(my $k=$lo;$k<$hi;$k++) {
-            my $i=$rarr->[$k];
-            next if $table[$i]->[0]=~/obsTSS/ && exists($own[$i]->{$g});
-            my $pos=$table[$i]->[6];
-            my $str=$table[$i]->[4];
-            $table[$i]->[$col_count]=1;
-            $table[$i]->[$col_count+1].="\;$trans";
-            $table[$i]->[$col_count+2].="\;$g" if $g ne "";
-            $table[$i]->[$col_count+3].="\;$nm" if $nm ne "";
-            $table[$i]->[$col_count+4].="\;$ty" if $ty ne "";
-            if($str eq $strn) {
-                $table[$i]->[$col_count+5]="sense" if $table[$i]->[$col_count+5] eq "X";
-                $table[$i]->[$col_count+5]="both" if $table[$i]->[$col_count+5] eq "anti-sense";
-            }
-            else {
-                $table[$i]->[$col_count+5]="anti-sense" if $table[$i]->[$col_count+5] eq "X";
-                $table[$i]->[$col_count+5]="both" if $table[$i]->[$col_count+5] eq "sense";
-            }
-            if($table[$i]->[$col_count+7]!=1) {
-                foreach(@$exons) {
-                    if($pos>=$_->[0] && $pos<=$_->[1]) { $table[$i]->[$col_count+7]=1; last; }
-                }
-            }
-            if($has_obs) {
-                my $disttemp=$pos-$obspos;
-                $disttemp*=-1 if $strn eq "-";
-                $table[$i]->[$col_count+6]=$disttemp if $table[$i]->[$col_count+6] eq "X" || ($disttemp<$table[$i]->[$col_count+6] && $disttemp>0);
-            }
-        }
-    }
-}
-
-# Output pass: winners column, dedup (sorted -> deterministic), print in @table order.
 print $head;
-for(my $i=0;$i<scalar(@table);$i++) {
-    my $id=$table[$i]->[0];
-    $table[$i]->[$col_count+15]=$winners{$id} if $id=~/obsTSS/;
-    my @cols=();
-    for(my $j=12;$j<$col_count;$j++) { push(@cols,$j); }
-    for(my $j=($col_count+1);$j<=($col_count+4);$j++) { push(@cols,$j); }
-    for(my $j=($col_count+8);$j<=($col_count+12);$j++) { push(@cols,$j); }
-    foreach my $k(@cols) {
-        my @vals=split(/\;/,$table[$i]->[$k]);
-        next if scalar(@vals)==1;
-        shift(@vals) if $vals[0] eq "X";
-        my %unique;
-        $unique{$_}=0 foreach @vals;
-        $table[$i]->[$k]=join("\;",sort keys(%unique));
-    }
-    my $line=join("\t",@{$table[$i]});
-    print "$line\n";
+for($i=0;$i<scalar(@table);$i++) {									#final pass through @table
+	$id=$table[$i]->[0];
+	$chr=$table[$i]->[5];
+	$str=$table[$i]->[4];
+	$pos=$table[$i]->[6];
+	@list_keys=();
+	%list=();
+	if($id=~/obsTSS/) {
+		@list_keys=split(/;/,$table[$i]->[3]);
+		foreach(@list_keys) {
+			$list{$_}=1;
+		}
+	}
+	foreach $trans(keys(%{$genes{$chr}})) {								#loop through all transcripts on current TSS chromosome
+		next if $id=~/obsTSS/ && exists($list{$genes{$chr}->{$trans}->[1]});
+		if($pos>=$genes{$chr}->{$trans}->[4]->[0] && $pos<=$genes{$chr}->{$trans}->[4]->[1]) {	#check first for overlap with whole transcript
+			$table[$i]->[$col_count]=1;
+			$table[$i]->[$col_count+1].="\;$trans";
+			$table[$i]->[$col_count+2].="\;$genes{$chr}->{$trans}->[1]" if $genes{$chr}->{$trans}->[1] ne "";
+			$table[$i]->[$col_count+3].="\;$genes{$chr}->{$trans}->[2]" if $genes{$chr}->{$trans}->[2] ne "";
+			$table[$i]->[$col_count+4].="\;$genes{$chr}->{$trans}->[3]" if $genes{$chr}->{$trans}->[3] ne "";
+			if($str eq $genes{$chr}->{$trans}->[0]) {
+				$table[$i]->[$col_count+5]="sense" if $table[$i]->[$col_count+5] eq "X";
+				$table[$i]->[$col_count+5]="both" if $table[$i]->[$col_count+5] eq "anti-sense";
+			}
+			else {
+				$table[$i]->[$col_count+5]="anti-sense" if $table[$i]->[$col_count+5] eq "X";
+				$table[$i]->[$col_count+5]="both" if $table[$i]->[$col_count+5] eq "sense";
+			}
+			foreach(@{$genes{$chr}->{$trans}->[5]}) {					#check for overlap with exons, quit looping after first overlap found
+				last if $table[$i]->[$col_count+7]==1;
+				if($pos>=$_->[0] && $pos<=$_->[1]) {
+					$table[$i]->[$col_count+7]=1;
+				}
+			}
+			if(exists($obs{$trans})) {							#determine distance from obsTSS, if a call was made; report value for transcript with shortest distance
+				$disttemp=$pos-$obs{$trans};
+				$disttemp*=-1 if $genes{$chr}->{$trans}->[0] eq "-";
+				$table[$i]->[$col_count+6]=$disttemp if $table[$i]->[$col_count+6] eq "X" || ($disttemp<$table[$i]->[$col_count+6] && $disttemp>0);
+			}
+		}
+	}
+	$table[$i]->[$col_count+15]=$winners{$id} if $id=~/obsTSS/;
+	@cols=();
+	for($j=12;$j<$col_count;$j++) {
+		push(@cols,$j);
+	}
+	for($j=($col_count+1);$j<=($col_count+4);$j++) {
+		push(@cols,$j);
+	}
+	for($j=($col_count+8);$j<=($col_count+12);$j++) {
+		push(@cols,$j);
+	}
+	foreach $k(@cols) {
+		@vals=split(/\;/,$table[$i]->[$k]);
+		next if scalar(@vals)==1;
+		shift(@vals) if $vals[0] eq "X";
+		%unique=();
+		foreach(@vals) {
+			$unique{$_}=0;
+		}
+		$table[$i]->[$k]=join("\;",keys(%unique));
+	}
+	$line=join("\t",@{$table[$i]});
+	print "$line\n";
 }

@@ -14,6 +14,9 @@ Entry format (newest first):
 <!-- entries below, newest first -->
 
 ## 2026-12-13 · claude/vibrant-clarke-6uqmti
+- adopt optimized downstream utils IN PLACE (TSScall repo convention, like main TSScall.py): TSSclassify.pl and CLUSTERclassify.py ARE now the optimized builds; the _optimized files are gone. Pre-optimization originals preserved in git history and frozen at utils/tests/reference/ as the byte-identity regression gate (run_equivalence.sh repointed). affects results: no (canonical/exact byte-identical as validated)
+
+## 2026-12-13 · claude/vibrant-clarke-6uqmti
 - add CLUSTERclassify_optimized.py (original untouched): per-chromosome interval index (sorted-by-start overlap/proximal + sorted-by-tss closest-gene) + binary search replaces the O(N^2) findOverlaps scan. Realistic tight clusters, whole-genome 78s -> 8.3s (~9.4x), near-linear; EXACT byte-identical (deterministic GTF-order output, no canonicalization). Harness extended (utils/tests/gen_clustered.py + run_equivalence.sh). affects results: no (byte-identical)
 
 ## 2026-12-13 · claude/vibrant-clarke-6uqmti
