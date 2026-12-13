@@ -40,21 +40,23 @@ the O(N²) nested scans are real pain, not theoretical.
   over *all* transcripts on its chromosome. **OPTIMIZED (replaced in place):**
   `TSSclassify.pl` is now the per-chromosome sorted-interval binary-search build —
   **10.8 s (~69×)** at whole-genome, near-linear, **canonically byte-identical**
-  (see below). Pre-optimization original in git history + `utils/tests/reference/`.
-  ✅ done.
+  (see below). Pre-optimization original in git history (`v1.0-refactor` tag) +
+  upstream lavenderac. ✅ done.
 - **`CLUSTERclassify.py`** — `findOverlaps` was 81% of runtime (cluster×annotation
   scan). **OPTIMIZED (replaced in place):** `CLUSTERclassify.py` is now the
   per-chromosome interval-index build (sorted-by-start for overlap/proximal,
   sorted-by-tss for the closest gene) + binary search. On realistic tight clusters,
   whole-genome **78 s → 8.3 s (~9.4×)**, near-linear scaling, **exact** byte-identical
   (its lists come out in GTF order, not hash order, so no canonicalization needed).
-  Pre-optimization original in git history + `utils/tests/reference/`. ✅ done. (Smaller multiple than TSSclassify's ~69× because CLUSTERclassify has a
+  Pre-optimization original in git history (`v1.0-refactor` tag) + upstream
+  lavenderac. ✅ done. (Smaller multiple than TSSclassify's ~69× because CLUSTERclassify has a
   larger irreducible floor — GTF parse + findClosestActiveTSS + I/O ≈ the residual
   8 s — but the O(N²) scan is eliminated and the gap widens with scale.)
 
 Both tools — now the optimized builds, replaced in place — are gated by
-`utils/tests/run_equivalence.sh` against the frozen pre-optimization references in
-`utils/tests/reference/` (TSSclassify canonical, CLUSTERclassify exact). Note: CLUSTERclassify timing needs
+`utils/tests/run_equivalence.sh`, which extracts the pre-optimization references
+from git (default `REF_REV=v1.0-refactor`) rather than keeping duplicate copies
+in-tree (TSSclassify canonical, CLUSTERclassify exact). Note: CLUSTERclassify timing needs
 **tight** clusters (`gen_clustered.py`) — `gen_synth`/`gen_dense` assign cluster ids
 to random-position TSS (multi-Mb spans), which is fine for correctness but defeats
 the span-keyed interval index.

@@ -8,7 +8,9 @@
 # pre-optimization version emitted them in randomized Perl hash order (not
 # byte-reproducible run to run), so output is identical after sorting those fields
 # (canonical byte-identity) and strictly more reproducible. The pre-optimization
-# reference is preserved in git history and at utils/tests/reference/.
+# reference lives in git history (the v1.0-refactor tag) and the upstream
+# lavenderac source; the equivalence gate (utils/tests/run_equivalence.sh)
+# extracts it from git rather than keeping a duplicate copy in-tree.
 
 die "Error: detail and GTF files must be specified\nUsage: TSSclassify [detail file] [GTF]\n" if scalar(@ARGV)==0;
 die "Error: GTF file must be specified\nUsage: TSSclassify [detail file] [GTF]\n" if scalar(@ARGV)==1;

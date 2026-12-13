@@ -11,8 +11,10 @@
 # spot, 81% of runtime) -- ~9.4x faster at whole-genome, near-linear. Output is
 # byte-identical (exact): overlap/proximal lists keep the original annotation
 # order + single-pass dedup, and the closest gene reproduces the original
-# tie-break chain. The pre-optimization reference is preserved in git history and
-# at utils/tests/reference/.
+# tie-break chain. The pre-optimization reference lives in git history (the
+# v1.0-refactor tag) and the upstream lavenderac source; the equivalence gate
+# (utils/tests/run_equivalence.sh) extracts it from git rather than keeping a
+# duplicate copy in-tree.
 
 import os
 import argparse
