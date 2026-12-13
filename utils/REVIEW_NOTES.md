@@ -41,9 +41,21 @@ the O(N²) nested scans are real pain, not theoretical.
   per-chromosome sorted-interval binary search, **10.8 s (~69×)** at whole-genome,
   near-linear scaling, **canonically byte-identical** (see below). Original
   untouched. ✅ done.
-- **`CLUSTERclassify.py`** — original 346 s (5.8 min); `findOverlaps` is 81% of
-  runtime (12 M `checkOverlap` calls, cluster×annotation scan). **Still a
-  candidate** (same interval-indexing fix on `findOverlaps`). Not yet done.
+- **`CLUSTERclassify.py`** — `findOverlaps` was 81% of runtime (cluster×annotation
+  scan). **OPTIMIZED → `CLUSTERclassify_optimized.py`**: per-chromosome interval
+  index (sorted-by-start for overlap/proximal, sorted-by-tss for the closest gene)
+  + binary search. On realistic tight clusters, whole-genome **78 s → 8.3 s
+  (~9.4×)**, near-linear scaling, **exact** byte-identical (its lists come out in
+  GTF order, not hash order, so no canonicalization needed). Original untouched.
+  ✅ done. (Smaller multiple than TSSclassify's ~69× because CLUSTERclassify has a
+  larger irreducible floor — GTF parse + findClosestActiveTSS + I/O ≈ the residual
+  8 s — but the O(N²) scan is eliminated and the gap widens with scale.)
+
+Both optimized variants are gated by `utils/tests/run_equivalence.sh`
+(TSSclassify canonical, CLUSTERclassify exact). Note: CLUSTERclassify timing needs
+**tight** clusters (`gen_clustered.py`) — `gen_synth`/`gen_dense` assign cluster ids
+to random-position TSS (multi-Mb spans), which is fine for correctness but defeats
+the span-keyed interval index.
 
 ### Canonical byte-identity note (TSSclassify)
 

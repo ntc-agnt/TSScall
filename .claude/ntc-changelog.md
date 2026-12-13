@@ -14,6 +14,9 @@ Entry format (newest first):
 <!-- entries below, newest first -->
 
 ## 2026-12-13 · claude/vibrant-clarke-6uqmti
+- add CLUSTERclassify_optimized.py (original untouched): per-chromosome interval index (sorted-by-start overlap/proximal + sorted-by-tss closest-gene) + binary search replaces the O(N^2) findOverlaps scan. Realistic tight clusters, whole-genome 78s -> 8.3s (~9.4x), near-linear; EXACT byte-identical (deterministic GTF-order output, no canonicalization). Harness extended (utils/tests/gen_clustered.py + run_equivalence.sh). affects results: no (byte-identical)
+
+## 2026-12-13 · claude/vibrant-clarke-6uqmti
 - add TSSclassify_optimized.pl (original untouched): per-chromosome sorted-interval binary search replaces the O(N^2) transcript scan; whole-genome 748s -> 10.8s (~69x), near-linear. Canonically byte-identical (identical after sorting the hash-ordered multi-value columns; optimized emits them sorted = deterministic). Harness: utils/tests/run_equivalence.sh. affects results: no (canonical byte-identical)
 
 ## 2026-12-13 · claude/vibrant-clarke-6uqmti
